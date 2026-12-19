@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HIVE-X | Threat Intelligence</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">HX</div>
+      <div><strong>HIVE-X</strong><span>Threat Intelligence</span></div>
+    </div>
+    <nav>
+      <button class="nav-item active" data-view="overview">Overview</button>
+      <button class="nav-item" data-view="events">Event Timeline</button>
+      <button class="nav-item" data-view="attackers">Attacker Profiles</button>
+      <button class="nav-item" data-view="services">Decoy Services</button>
+    </nav>
+    <div class="lab-status"><span class="status-dot"></span><div><strong>LAB ISOLATED</strong><small>WSL attacker link active</small></div></div>
+  </aside>
+
+  <main>
+    <header>
+      <div>
+        <p class="eyebrow">SOC OPERATIONS / LIVE LAB</p>
+        <h1 id="page-title">Threat Overview</h1>
+      </div>
+      <div class="header-actions">
+        <span class="live-pill"><i></i> Live</span>
+        <button id="refresh-btn">Refresh</button>
+      </div>
+    </header>
+
+    <section id="overview-view" class="view active">
+      <div class="metric-grid">
+        <article class="metric"><span>Total Events</span><strong id="total-events">0</strong><small>Captured interactions</small></article>
+        <article class="metric"><span>Unique Attackers</span><strong id="unique-attackers">0</strong><small>Observed source IPs</small></article>
+        <article class="metric"><span>High-Risk</span><strong id="high-risk">0</strong><small>Risk score >= 70</small></article>
+        <article class="metric"><span>Services</span><strong>6</strong><small>Decoy protocols online</small></article>
+      </div>
+
+      <div class="dashboard-grid">
+        <article class="panel events-panel">
+          <div class="panel-head"><div><p>REAL-TIME FEED</p><h2>Recent Activity</h2></div><span class="count" id="event-count">0 events</span></div>
+          <div id="events-list" class="events-list"></div>
+        </article>
+        <article class="panel risk-panel">
+          <div class="panel-head"><div><p>RISK DISTRIBUTION</p><h2>Protocol Activity</h2></div></div>
+          <div id="protocol-chart" class="protocol-chart"></div>
+        </article>
+      </div>
+
+      <article class="panel">
+        <div class="panel-head"><div><p>TOP SIGNALS</p><h2>Attacker Profiles</h2></div></div>
+        <div id="attackers-list" class="attacker-table"></div>
+      </article>
+    </section>
+
+    <section id="events-view" class="view">
+      <article class="panel full-panel">
+        <div class="panel-head"><div><p>STRUCTURED LOG</p><h2>All Event Timelines</h2></div></div>
+        <div id="all-events" class="events-list"></div>
+      </article>
+    </section>
+
+    <section id="attackers-view" class="view">
+      <article class="panel full-panel">
+        <div class="panel-head"><div><p>ENTITY ANALYSIS</p><h2>Observed Attackers</h2></div></div>
+        <div id="all-attackers" class="attacker-table"></div>
+      </article>
+    </section>
+
+    <section id="services-view" class="view">
+      <div class="service-grid" id="service-grid"></div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
