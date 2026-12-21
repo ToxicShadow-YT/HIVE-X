@@ -21,6 +21,11 @@ export const API_ENDPOINTS = {
   ATTACKERS: {
     LIST: '/attackers',
     BY_ID: (id: string | number) => `/attackers/${id}`,
+    RISK_HISTORY: (id: string | number) => `/attackers/${id}/risk-history`,
+  },
+  CORRELATIONS: {
+    LIST: '/correlations',
+    BY_ID: (id: string | number) => `/correlations/${id}`,
   },
   MITRE: {
     TECHNIQUES: '/mitre/techniques',
@@ -63,6 +68,14 @@ export const QUERY_KEYS = {
       [...QUERY_KEYS.ATTACKERS.ALL, 'list', { limit, since }] as const,
     BY_ID: (id: string | number) =>
       [...QUERY_KEYS.ATTACKERS.ALL, 'detail', id] as const,
+    RISK_HISTORY: (id: string | number) =>
+      [...QUERY_KEYS.ATTACKERS.ALL, 'risk-history', id] as const,
+  },
+  CORRELATIONS: {
+    ALL: ['correlations'] as const,
+    LIST: (limit: number, offset: number) =>
+      ['correlations', 'list', { limit, offset }] as const,
+    BY_ID: (id: string | number) => ['correlations', 'detail', id] as const,
   },
   MITRE: {
     ALL: ['mitre'] as const,
@@ -88,6 +101,8 @@ export const ROUTES = {
   SESSION_DETAIL: '/sessions/:id',
   ATTACKERS: '/attackers',
   ATTACKER_DETAIL: '/attackers/:id',
+  CORRELATIONS: '/correlations',
+  CORRELATION_DETAIL: '/correlations/:id',
   MITRE: '/mitre',
   INTEL: '/intel',
 } as const

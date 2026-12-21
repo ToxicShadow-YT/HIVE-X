@@ -103,6 +103,10 @@ func (s *PgxStore) InsertEvent(
 	if tags == nil {
 		tags = []string{}
 	}
+	riskReasons := ev.RiskReasons
+	if riskReasons == nil {
+		riskReasons = []string{}
+	}
 
 	var geoCountryCode, geoCountry, geoCity, geoOrg *string
 	var geoLat, geoLon *float64
@@ -124,13 +128,13 @@ func (s *PgxStore) InsertEvent(
 			service_type, event_type, source_ip, source_port,
 			dest_port, protocol, schema_version,
 			country_code, country, city, latitude, longitude,
-			asn, org, tags, service_data
+			asn, org, tags, service_data, risk_score, severity, risk_reasons
 		) VALUES (
 			$1, $2, $3, $4, $5,
 			$6, $7, $8, $9,
 			$10, $11, $12,
 			$13, $14, $15, $16, $17,
-			$18, $19, $20, $21
+			$18, $19, $20, $21, $22, $23, $24
 		)`,
 		ev.ID, ev.SessionID, ev.SensorID,
 		ev.Timestamp, ev.ReceivedAt,
@@ -141,7 +145,7 @@ func (s *PgxStore) InsertEvent(
 		geoCountryCode, geoCountry, geoCity,
 		geoLat, geoLon,
 		geoASN, geoOrg,
-		tags, ev.ServiceData,
+		tags, ev.ServiceData, ev.RiskScore, ev.Severity, riskReasons,
 	)
 	if err != nil {
 		return fmt.Errorf("inserting event: %w", err)
@@ -155,6 +159,14 @@ func (s *PgxStore) InsertBatch(
 ) error {
 	batch := &pgx.Batch{}
 	for _, ev := range evs {
+		tags := ev.Tags
+		if tags == nil {
+			tags = []string{}
+		}
+		riskReasons := ev.RiskReasons
+		if riskReasons == nil {
+			riskReasons = []string{}
+		}
 		var geoCountryCode, geoCountry, geoCity, geoOrg *string
 		var geoLat, geoLon *float64
 		var geoASN *int
@@ -177,12 +189,12 @@ func (s *PgxStore) InsertBatch(
 				schema_version,
 				country_code, country, city,
 				latitude, longitude, asn, org,
-				tags, service_data
+				tags, service_data, risk_score, severity, risk_reasons
 			) VALUES (
 				$1, $2, $3, $4, $5, $6, $7,
 				$8, $9, $10, $11, $12,
 				$13, $14, $15, $16, $17, $18, $19,
-				$20, $21
+				$20, $21, $22, $23, $24
 			)`,
 			ev.ID, ev.SessionID, ev.SensorID,
 			ev.Timestamp, ev.ReceivedAt,
@@ -191,7 +203,7 @@ func (s *PgxStore) InsertBatch(
 			ev.Protocol.String(), ev.SchemaVersion,
 			geoCountryCode, geoCountry, geoCity,
 			geoLat, geoLon, geoASN, geoOrg,
-			ev.Tags, ev.ServiceData,
+			tags, ev.ServiceData, ev.RiskScore, ev.Severity, riskReasons,
 		)
 	}
 
@@ -214,7 +226,7 @@ func (s *PgxStore) FindByIP(
 		SELECT id, session_id, sensor_id, timestamp,
 			received_at, service_type, event_type,
 			source_ip, source_port, dest_port,
-			tags, service_data
+			tags, service_data, risk_score, severity, risk_reasons
 		FROM events
 		WHERE source_ip = $1
 		ORDER BY timestamp DESC
@@ -236,7 +248,7 @@ func (s *PgxStore) FindBySession(
 		SELECT id, session_id, sensor_id, timestamp,
 			received_at, service_type, event_type,
 			source_ip, source_port, dest_port,
-			tags, service_data
+			tags, service_data, risk_score, severity, risk_reasons
 		FROM events
 		WHERE session_id = $1
 		ORDER BY timestamp ASC`,
@@ -259,7 +271,7 @@ func (s *PgxStore) RecentEvents(
 		SELECT id, session_id, sensor_id, timestamp,
 			received_at, service_type, event_type,
 			source_ip, source_port, dest_port,
-			tags, service_data
+			tags, service_data, risk_score, severity, risk_reasons
 		FROM events
 		ORDER BY timestamp DESC
 		LIMIT $1`,
@@ -498,7 +510,8 @@ func (s *PgxStore) UpsertAttacker(
 			$9, $10, $11, $12, $13, $14, $15
 		)
 		ON CONFLICT (ip) DO UPDATE SET
-			last_seen = EXCLUDED.last_seen,
+			first_seen = LEAST(attackers.first_seen, EXCLUDED.first_seen),
+			last_seen = GREATEST(attackers.last_seen, EXCLUDED.last_seen),
 			total_events = attackers.total_events + EXCLUDED.total_events,
 			total_sessions = attackers.total_sessions + EXCLUDED.total_sessions,
 			threat_score = GREATEST(attackers.threat_score, EXCLUDED.threat_score),
@@ -514,6 +527,178 @@ func (s *PgxStore) UpsertAttacker(
 		return fmt.Errorf("upserting attacker: %w", err)
 	}
 	return nil
+}
+
+func (s *PgxStore) InsertRiskRecord(
+	ctx context.Context, record *types.RiskRecord,
+) error {
+	reasons := record.Reasons
+	if reasons == nil {
+		reasons = []string{}
+	}
+	_, err := s.pool.Exec(ctx, `
+		INSERT INTO attacker_risk_history (
+			event_id, session_id, source_ip, event_timestamp,
+			score, severity, reasons
+		) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+		record.EventID, record.SessionID, record.SourceIP,
+		record.EventTimestamp, record.Score, record.Severity, reasons,
+	)
+	if err != nil {
+		return fmt.Errorf("inserting risk history: %w", err)
+	}
+	return nil
+}
+
+func (s *PgxStore) RiskHistory(
+	ctx context.Context, sourceIP string, limit int,
+) ([]*types.RiskRecord, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT id, event_id, session_id, source_ip, event_timestamp,
+			score, severity, reasons
+		FROM attacker_risk_history
+		WHERE source_ip = $1
+		ORDER BY event_timestamp DESC
+		LIMIT $2`, sourceIP, limit)
+	if err != nil {
+		return nil, fmt.Errorf("querying risk history: %w", err)
+	}
+	defer rows.Close()
+
+	var records []*types.RiskRecord
+	for rows.Next() {
+		var record types.RiskRecord
+		if err := rows.Scan(
+			&record.ID, &record.EventID, &record.SessionID,
+			&record.SourceIP, &record.EventTimestamp,
+			&record.Score, &record.Severity, &record.Reasons,
+		); err != nil {
+			return nil, fmt.Errorf("scanning risk history: %w", err)
+		}
+		records = append(records, &record)
+	}
+	return records, rows.Err()
+}
+
+func (s *PgxStore) RecordCorrelation(
+	ctx context.Context, ev *types.Event, window time.Duration,
+) (*types.CorrelationGroup, error) {
+	if ev.SourceIP == "" {
+		return nil, nil
+	}
+	windowSeconds := int64(window / time.Second)
+	if windowSeconds < 1 {
+		return nil, fmt.Errorf("correlation window must be at least one second")
+	}
+	windowStart := correlationWindowStart(ev.Timestamp, windowSeconds)
+	service := ev.ServiceType.String()
+	var group types.CorrelationGroup
+	err := s.pool.QueryRow(ctx, `
+		INSERT INTO correlation_groups (
+			source_ip, window_start, window_seconds, first_seen, last_seen,
+			event_count, services
+		) VALUES ($1, $2, $3, $4, $4, 1, ARRAY[$5]::TEXT[])
+		ON CONFLICT (source_ip, window_start, window_seconds) DO UPDATE SET
+			first_seen = LEAST(correlation_groups.first_seen, EXCLUDED.first_seen),
+			last_seen = GREATEST(correlation_groups.last_seen, EXCLUDED.last_seen),
+			event_count = correlation_groups.event_count + 1,
+			services = ARRAY(
+				SELECT DISTINCT service_name
+				FROM unnest(correlation_groups.services || EXCLUDED.services) AS service_table(service_name)
+				ORDER BY service_name
+			)
+		RETURNING id, source_ip, window_start, window_seconds, first_seen, last_seen, event_count, services`,
+		ev.SourceIP, windowStart, windowSeconds, ev.Timestamp, service,
+	).Scan(&group.ID, &group.SourceIP, &group.WindowStart, &group.WindowSeconds,
+		&group.FirstSeen, &group.LastSeen, &group.EventCount, &group.Services)
+	if err != nil {
+		return nil, fmt.Errorf("recording correlation event: %w", err)
+	}
+	group.CorrelationBasis = fmt.Sprintf("same observed source IP within a fixed %d-second UTC window", windowSeconds)
+	group.Evidence = correlationEvidence(&group)
+	return &group, nil
+}
+
+func (s *PgxStore) ListCorrelationGroups(
+	ctx context.Context, limit, offset int,
+) ([]*types.CorrelationGroup, int64, error) {
+	var total int64
+	if err := s.pool.QueryRow(ctx, `
+		SELECT COUNT(*) FROM correlation_groups
+		WHERE cardinality(services) >= 2`,
+	).Scan(&total); err != nil {
+		return nil, 0, fmt.Errorf("counting correlation groups: %w", err)
+	}
+	rows, err := s.pool.Query(ctx, `
+		SELECT id, source_ip, window_start, window_seconds, first_seen, last_seen,
+			event_count, services
+		FROM correlation_groups
+		WHERE cardinality(services) >= 2
+		ORDER BY last_seen DESC
+		LIMIT $1 OFFSET $2`, limit, offset)
+	if err != nil {
+		return nil, 0, fmt.Errorf("listing correlation groups: %w", err)
+	}
+	defer rows.Close()
+	var groups []*types.CorrelationGroup
+	for rows.Next() {
+		var group types.CorrelationGroup
+		if err := rows.Scan(&group.ID, &group.SourceIP, &group.WindowStart, &group.WindowSeconds,
+			&group.FirstSeen, &group.LastSeen, &group.EventCount, &group.Services); err != nil {
+			return nil, 0, fmt.Errorf("scanning correlation group: %w", err)
+		}
+		group.CorrelationBasis = fmt.Sprintf("same observed source IP within a fixed %d-second UTC window", group.WindowSeconds)
+		group.Evidence = correlationEvidence(&group)
+		groups = append(groups, &group)
+	}
+	return groups, total, rows.Err()
+}
+
+func (s *PgxStore) GetCorrelationGroup(
+	ctx context.Context, id int64,
+) (*types.CorrelationGroup, []*types.Event, error) {
+	var group types.CorrelationGroup
+	err := s.pool.QueryRow(ctx, `
+		SELECT id, source_ip, window_start, window_seconds, first_seen, last_seen,
+			event_count, services
+		FROM correlation_groups WHERE id = $1`, id,
+	).Scan(&group.ID, &group.SourceIP, &group.WindowStart, &group.WindowSeconds,
+		&group.FirstSeen, &group.LastSeen, &group.EventCount, &group.Services)
+	if err != nil {
+		return nil, nil, fmt.Errorf("getting correlation group: %w", err)
+	}
+	group.CorrelationBasis = fmt.Sprintf("same observed source IP within a fixed %d-second UTC window", group.WindowSeconds)
+	group.Evidence = correlationEvidence(&group)
+	rows, err := s.pool.Query(ctx, `
+		SELECT id, session_id, sensor_id, timestamp,
+			received_at, service_type, event_type,
+			source_ip, source_port, dest_port,
+			tags, service_data, risk_score, severity, risk_reasons
+		FROM events
+		WHERE source_ip = $1 AND timestamp >= $2
+			AND timestamp < $2 + make_interval(secs => $3::double precision)
+		ORDER BY timestamp ASC`, group.SourceIP, group.WindowStart, group.WindowSeconds)
+	if err != nil {
+		return nil, nil, fmt.Errorf("querying correlated events: %w", err)
+	}
+	defer rows.Close()
+	events, err := scanEvents(rows)
+	if err != nil {
+		return nil, nil, err
+	}
+	return &group, events, nil
+}
+
+func correlationEvidence(group *types.CorrelationGroup) []string {
+	return []string{
+		"events share the same observed source IP",
+		fmt.Sprintf("events fall within a fixed %d-second UTC window", group.WindowSeconds),
+		fmt.Sprintf("%d distinct honeypot services were contacted", len(group.Services)),
+	}
+}
+
+func correlationWindowStart(timestamp time.Time, windowSeconds int64) time.Time {
+	return time.Unix((timestamp.Unix()/windowSeconds)*windowSeconds, 0).UTC()
 }
 
 func (s *PgxStore) GetAttacker(
@@ -616,10 +801,9 @@ func (s *PgxStore) TopPasswords(
 	ctx context.Context, limit int,
 ) ([]CredentialCount, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT password, COUNT(*) as cnt
+		SELECT '[REDACTED]' AS value, COUNT(*) AS cnt
 		FROM credentials
-		GROUP BY password
-		ORDER BY cnt DESC
+		HAVING COUNT(*) > 0
 		LIMIT $1`, limit)
 	if err != nil {
 		return nil, fmt.Errorf("querying top passwords: %w", err)
@@ -646,9 +830,9 @@ func (s *PgxStore) TopPairs(
 	ctx context.Context, limit int,
 ) ([]CredentialPairCount, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT username, password, COUNT(*) as cnt
+		SELECT username, '[REDACTED]' AS password, COUNT(*) as cnt
 		FROM credentials
-		GROUP BY username, password
+		GROUP BY username
 		ORDER BY cnt DESC
 		LIMIT $1`,
 		limit,
@@ -680,7 +864,8 @@ func (s *PgxStore) UpsertIOC(
 			sight_count, confidence, source, tags
 		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 		ON CONFLICT (type, value) DO UPDATE SET
-			last_seen = EXCLUDED.last_seen,
+			first_seen = LEAST(iocs.first_seen, EXCLUDED.first_seen),
+			last_seen = GREATEST(iocs.last_seen, EXCLUDED.last_seen),
 			sight_count = iocs.sight_count + 1,
 			confidence = GREATEST(iocs.confidence, EXCLUDED.confidence)`,
 		ioc.Type.String(), ioc.Value, ioc.FirstSeen,
@@ -831,7 +1016,8 @@ func scanEvents(rows pgx.Rows) ([]*types.Event, error) {
 			&ev.Timestamp, &ev.ReceivedAt,
 			&svc, &evt,
 			&ev.SourceIP, &ev.SourcePort, &ev.DestPort,
-			&ev.Tags, &ev.ServiceData,
+			&ev.Tags, &ev.ServiceData, &ev.RiskScore,
+			&ev.Severity, &ev.RiskReasons,
 		); err != nil {
 			return nil, fmt.Errorf("scanning event: %w", err)
 		}

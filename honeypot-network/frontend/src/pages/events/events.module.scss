@@ -68,6 +68,24 @@
   color: var(--text-muted);
 }
 
+.low {
+  color: var(--text-secondary);
+}
+
+.medium {
+  color: var(--accent);
+}
+
+.high {
+  color: var(--critical);
+  font-weight: 600;
+}
+
+.critical {
+  color: var(--critical);
+  font-weight: 800;
+}
+
 .loading {
   padding: var(--space-64);
   text-align: center;

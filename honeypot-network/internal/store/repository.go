@@ -112,6 +112,17 @@ type MITRERepository interface {
 	) ([]*types.MITREDetection, error)
 }
 
+type RiskHistoryRepository interface {
+	InsertRiskRecord(ctx context.Context, record *types.RiskRecord) error
+	RiskHistory(ctx context.Context, sourceIP string, limit int) ([]*types.RiskRecord, error)
+}
+
+type CorrelationRepository interface {
+	RecordCorrelation(ctx context.Context, ev *types.Event, window time.Duration) (*types.CorrelationGroup, error)
+	ListCorrelationGroups(ctx context.Context, limit, offset int) ([]*types.CorrelationGroup, int64, error)
+	GetCorrelationGroup(ctx context.Context, id int64) (*types.CorrelationGroup, []*types.Event, error)
+}
+
 type CredentialCount struct {
 	Value string
 	Count int64
@@ -136,5 +147,7 @@ type Store interface {
 	CredentialRepository
 	IOCRepository
 	MITRERepository
+	RiskHistoryRepository
+	CorrelationRepository
 	Close()
 }

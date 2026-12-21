@@ -22,6 +22,9 @@ export const honeypotEventSchema = z.object({
   geo: geoInfoSchema.optional(),
   tags: z.array(z.string()).optional(),
   service_data: z.record(z.string(), z.unknown()).optional(),
+  risk_score: z.number(),
+  severity: z.enum(['low', 'medium', 'high', 'critical']),
+  risk_reasons: z.array(z.string()).optional(),
 })
 
 export type HoneypotEvent = z.infer<typeof honeypotEventSchema>

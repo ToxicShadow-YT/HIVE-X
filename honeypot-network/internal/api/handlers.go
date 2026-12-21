@@ -266,6 +266,7 @@ func (s *Server) handleEvents(
 			)
 			return
 		}
+		events = redactEvents(events)
 		s.writeJSON(
 			w, http.StatusOK,
 			apiResponse{Data: events},
@@ -281,6 +282,7 @@ func (s *Server) handleEvents(
 		)
 		return
 	}
+	events = redactEvents(events)
 
 	s.writeJSON(
 		w, http.StatusOK, apiResponse{Data: events},
@@ -433,6 +435,57 @@ func (s *Server) handleAttackerByID(
 	s.writeJSON(
 		w, http.StatusOK, apiResponse{Data: attacker},
 	)
+}
+
+func (s *Server) handleAttackerRiskHistory(
+	w http.ResponseWriter, r *http.Request,
+) {
+	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil {
+		s.writeError(w, http.StatusBadRequest, "invalid attacker id")
+		return
+	}
+	attacker, err := s.store.GetAttacker(r.Context(), id)
+	if err != nil {
+		s.writeError(w, http.StatusNotFound, "attacker not found")
+		return
+	}
+	limit, _ := parsePagination(r)
+	records, err := s.store.RiskHistory(r.Context(), attacker.IP, limit)
+	if err != nil {
+		s.writeError(w, http.StatusInternalServerError, "failed to query risk history")
+		return
+	}
+	s.writeJSON(w, http.StatusOK, apiResponse{Data: records})
+}
+
+func (s *Server) handleCorrelations(w http.ResponseWriter, r *http.Request) {
+	limit, offset := parsePagination(r)
+	groups, total, err := s.store.ListCorrelationGroups(r.Context(), limit, offset)
+	if err != nil {
+		s.writeError(w, http.StatusInternalServerError, "failed to query correlations")
+		return
+	}
+	s.writeJSON(w, http.StatusOK, paginatedResponse{
+		Data: groups, Total: total, Limit: limit, Offset: offset,
+	})
+}
+
+func (s *Server) handleCorrelationByID(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || id < 1 {
+		s.writeError(w, http.StatusBadRequest, "invalid correlation id")
+		return
+	}
+	group, events, err := s.store.GetCorrelationGroup(r.Context(), id)
+	if err != nil {
+		s.writeError(w, http.StatusNotFound, "correlation not found")
+		return
+	}
+	events = redactEvents(events)
+	s.writeJSON(w, http.StatusOK, apiResponse{Data: map[string]interface{}{
+		"group": group, "events": events,
+	}})
 }
 
 func (s *Server) handleMITRETechniques(

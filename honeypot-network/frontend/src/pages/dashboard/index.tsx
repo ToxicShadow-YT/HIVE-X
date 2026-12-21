@@ -149,7 +149,7 @@ export function DashboardPage() {
           </section>
 
           <section className={styles.panel}>
-            <h2 className={styles.panelLabel}>Top Passwords</h2>
+            <h2 className={styles.panelLabel}>Password Attempts (Redacted)</h2>
             <div className={styles.list}>
               {credentials.top_passwords.slice(0, TOP_CREDS_LIMIT).map((p) => (
                 <div key={p.value} className={styles.listRow}>

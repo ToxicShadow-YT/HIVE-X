@@ -33,6 +33,7 @@ import (
 	"github.com/CarterPerez-dev/hive/internal/mysqld"
 	"github.com/CarterPerez-dev/hive/internal/ratelimit"
 	"github.com/CarterPerez-dev/hive/internal/redisd"
+	"github.com/CarterPerez-dev/hive/internal/risk"
 	"github.com/CarterPerez-dev/hive/internal/session"
 	"github.com/CarterPerez-dev/hive/internal/smbd"
 	"github.com/CarterPerez-dev/hive/internal/sshd"
@@ -75,6 +76,7 @@ func runServe(ctx context.Context) error {
 	defer limiter.Stop()
 
 	detector := mitre.NewDetector()
+	riskEngine := risk.NewEngine(cfg.Risk)
 
 	pgStore, err := store.NewPgxStore(ctx, cfg.Database.DSN)
 	if err != nil {
@@ -123,6 +125,8 @@ func runServe(ctx context.Context) error {
 		redisStreamer,
 		geoLookup,
 		detector,
+		riskEngine,
+		time.Duration(cfg.CorrelationWindowMinutes)*time.Minute,
 		logger,
 	)
 

@@ -1,0 +1,12 @@
+# Copy to config.yaml to tune the event risk rules and correlation window.
+risk:
+  authentication_failure: 20
+  repeated_authentication: 20
+  scan: 15
+  exploit_attempt: 35
+  suspicious_command: 25
+  rapid_activity: 10
+  multi_service: 15
+
+# UTC bucket size for grouping events with the same observed source IP.
+correlation_window_minutes: 10

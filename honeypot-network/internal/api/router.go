@@ -146,6 +146,12 @@ func (s *Server) buildRouter() *chi.Mux {
 		r.Route("/attackers", func(r chi.Router) {
 			r.Get("/", s.handleAttackers)
 			r.Get("/{id}", s.handleAttackerByID)
+			r.Get("/{id}/risk-history", s.handleAttackerRiskHistory)
+		})
+
+		r.Route("/correlations", func(r chi.Router) {
+			r.Get("/", s.handleCorrelations)
+			r.Get("/{id}", s.handleCorrelationByID)
 		})
 
 		r.Route("/mitre", func(r chi.Router) {

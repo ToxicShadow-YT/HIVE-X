@@ -2,12 +2,13 @@
 // detail.tsx
 
 import { Link, useParams } from 'react-router-dom'
-import { useAttacker } from '@/api/hooks'
+import { useAttacker, useRiskHistory } from '@/api/hooks'
 import styles from './attackers.module.scss'
 
 export function AttackerDetailPage() {
   const { id } = useParams<{ id: string }>()
   const { data: attacker, isLoading } = useAttacker(Number(id))
+  const { data: riskHistory } = useRiskHistory(Number(id))
 
   if (isLoading || !attacker) {
     return <div className={styles.loading}>LOADING ...</div>
@@ -77,6 +78,43 @@ export function AttackerDetailPage() {
           </div>
         )}
       </div>
+
+      <section className={styles.riskHistory}>
+        <h2>Risk score history</h2>
+        <p className={styles.riskNote}>
+          Rule-based scores summarize observed activity from this source IP. They
+          do not identify a person.
+        </p>
+        {!riskHistory?.length ? (
+          <p className={styles.riskNote}>
+            No persisted risk history is available.
+          </p>
+        ) : (
+          <ol className={styles.riskList}>
+            {riskHistory.map((record) => (
+              <li key={record.id} className={styles.riskItem}>
+                <div className={styles.riskHeading}>
+                  <strong>
+                    {record.score} · {record.severity.toUpperCase()}
+                  </strong>
+                  <time dateTime={record.event_timestamp}>
+                    {new Date(record.event_timestamp).toLocaleString()}
+                  </time>
+                </div>
+                {record.reasons.length > 0 ? (
+                  <ul>
+                    {record.reasons.map((reason) => (
+                      <li key={reason}>{reason}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p>Baseline event; no elevated rule indicators matched.</p>
+                )}
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
     </div>
   )
 }

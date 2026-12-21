@@ -164,6 +164,33 @@ type Event struct {
 	Geo           *GeoInfo        `json:"geo,omitempty"`
 	Tags          []string        `json:"tags,omitempty"`
 	ServiceData   json.RawMessage `json:"service_data,omitempty"`
+	RiskScore     int             `json:"risk_score"`
+	Severity      string          `json:"severity"`
+	RiskReasons   []string        `json:"risk_reasons,omitempty"`
+}
+
+type RiskRecord struct {
+	ID             int64     `json:"id"`
+	EventID        string    `json:"event_id"`
+	SessionID      string    `json:"session_id"`
+	SourceIP       string    `json:"source_ip"`
+	EventTimestamp time.Time `json:"event_timestamp"`
+	Score          int       `json:"score"`
+	Severity       string    `json:"severity"`
+	Reasons        []string  `json:"reasons"`
+}
+
+type CorrelationGroup struct {
+	ID               int64     `json:"id"`
+	SourceIP         string    `json:"source_ip"`
+	WindowStart      time.Time `json:"window_start"`
+	WindowSeconds    int64     `json:"window_seconds"`
+	FirstSeen        time.Time `json:"first_seen"`
+	LastSeen         time.Time `json:"last_seen"`
+	EventCount       int64     `json:"event_count"`
+	Services         []string  `json:"services"`
+	CorrelationBasis string    `json:"correlation_basis"`
+	Evidence         []string  `json:"evidence"`
 }
 
 type Session struct {

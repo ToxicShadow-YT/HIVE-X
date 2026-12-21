@@ -1,97 +1,65 @@
 # HIVE-X
 
-HIVE-X is a Windows-hosted honeypot lab with a web dashboard for viewing captured interactions. The dashboard and six protocol decoys run on Windows; WSL can be used as a separate, controlled test machine.
+**HIVE-X: Intelligent Honeypot Network and Threat Intelligence Platform** is an educational cyber deception platform for a single Windows 11 development machine. The main implementation is the Go and React project in [`honeypot-network/`](honeypot-network/README.md), which runs with Docker Desktop. Kali is provided as an optional Docker test client on a restricted lab network.
 
-## Features
+## Current platform
 
-- Live event feed, attacker summaries, protocol activity, and risk scores
-- SQLite event storage in `hivex.db`
-- Decoy listeners for SSH, HTTP, FTP, SMB, MySQL, and Redis
-- Simple JSON API and server-sent events for dashboard updates
-- Sample events are added to a new or empty database so the dashboard is populated on first launch
+- Six simulated services: SSH, HTTP, FTP, SMB negotiate, MySQL, and Redis.
+- Central event processing with PostgreSQL persistence, Redis Streams, a REST API, and WebSocket updates.
+- Existing session and attacker views, deterministic MITRE ATT&CK rules, IOC/STIX features, and session replay.
+- New explainable rule-based event risk scores with severity and persisted per-event reasons.
+- New same-source-IP correlation groups and event timelines over a configurable UTC time window. A shared source IP is evidence of a technical relationship, not proof of a shared person or operator.
+- Optional Kali Linux rolling container with safe, synthetic test traffic for this HIVE-X deployment.
 
-## Run on Windows
+Risk scores are rule-based. HIVE-X does not claim machine learning. The six root-level sample events are from an older Python demo and are not part of the Go platform's event data.
 
-Install Python 3.12, open PowerShell in the project directory, and start HIVE-X:
+## Run locally on Windows
 
-```powershell
-.\start_hive.ps1
-```
-
-Alternatively, run the server directly:
+Install Docker Desktop with the Linux container backend enabled. From PowerShell:
 
 ```powershell
-py -3.12 server.py
+Set-Location .\honeypot-network
+Copy-Item .env.example .env
+docker compose -f dev.compose.yml up -d postgres redis
+docker compose -f dev.compose.yml run --rm backend go run ./cmd/hive migrate up
+docker compose -f dev.compose.yml up -d --build backend frontend
 ```
 
-If the Python launcher is unavailable, run `python server.py` with Python 3.12 on `PATH`.
+Open the dashboard at [http://localhost:56722](http://localhost:56722). The backend health API is [http://localhost:8184/api/health](http://localhost:8184/api/health). Published ports bind to `127.0.0.1` by default. The Go project can also be developed without Docker if Go 1.25, PostgreSQL, Redis, and the frontend toolchain are installed separately.
 
-Open [http://localhost:8080](http://localhost:8080). The health endpoint is [http://localhost:8080/api/health](http://localhost:8080/api/health).
+## Controlled Kali test
 
-To select a different dashboard port or database file:
+Start the profile-enabled Kali container and run its smoke scenario:
 
 ```powershell
-py -3.12 server.py --port 8080 --db .\hivex.db
+docker compose -f dev.compose.yml --profile testing up -d --build
+docker compose -f dev.compose.yml exec kali-test bash /opt/hive-tests/smoke.sh
 ```
 
-The server accepts `--host` as well; it defaults to `0.0.0.0` so a lab machine such as WSL can reach the decoys. See the safety notes before changing the bind address or firewall.
+The Kali container joins an internal Docker network shared with the backend only. It does not join the PostgreSQL/Redis network and has no published host ports. The smoke script probes HIVE-X services using synthetic credentials, then checks persisted events and a multi-service correlation through the API.
 
-## WSL lab
-
-`setup_wsl.ps1` enables the Windows Subsystem for Linux and Virtual Machine Platform features, updates WSL, and requests installation of Ubuntu 24.04. Run it from an elevated PowerShell session if WSL is not already configured, then restart Windows if prompted.
-
-Keep the WSL-to-Windows setup on a private, isolated lab network. The repository includes `attacks.sh` as a controlled interaction simulator; use it only against this HIVE-X instance that you own, never against public or third-party systems.
-
-## Decoy ports
-
-| Service | Port | Purpose |
-| --- | ---: | --- |
-| Dashboard and API | 8080 | Web UI, JSON API, event stream |
-| SSH | 2222 | Records connections and handshake probes |
-| HTTP | 8081 | Fake portal that records requests |
-| FTP | 2121 | Records FTP commands |
-| SMB | 4455 | Records protocol probes |
-| MySQL | 3307 | Records handshake attempts |
-| Redis | 6380 | Records commands |
-
-The decoys are simulations, not production services. Their responses are intentionally simplified and should not be treated as secure or functional substitutes for the real protocols.
-
-## Docker
-
-With Docker Compose installed, build and start the container:
+Stop containers without removing stored data:
 
 ```powershell
-docker compose up --build
+docker compose -f dev.compose.yml --profile testing stop
 ```
 
-Stop it with `Ctrl+C`; run `docker compose down` to remove the stopped container. The Compose file publishes the dashboard and decoy ports listed above.
+## Documentation
 
-The Compose file does not configure a database volume, so event data in the container is not preserved when that container is removed.
+- [Installation and operation](docs/INSTALLATION.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Docker networking](docs/DOCKER_NETWORKING.md)
+- [Kali testing setup](docs/KALI_TESTING_SETUP.md)
+- [API](docs/API_DOCUMENTATION.md)
+- [Database schema](docs/DATABASE_SCHEMA.md)
+- [Risk scoring and threat intelligence](docs/THREAT_INTELLIGENCE.md)
+- [Testing](docs/TESTING.md)
+- [Security and data handling](docs/SECURITY.md)
+- [Project report outline and known limits](docs/PROJECT_REPORT.md)
+- [Initial repository audit](docs/PROJECT_AUDIT.md)
 
-## API
+## Repository layout and source relationship
 
-| Method | Path | Description |
-| --- | --- | --- |
-| `GET` | `/api/health` | Health status |
-| `GET` | `/api/events?limit=100` | Recent events |
-| `GET` | `/api/stats` | Event and protocol counts |
-| `GET` | `/api/attackers` | Aggregated source summaries |
-| `GET` | `/api/stream` | Server-sent event stream |
-| `POST` | `/api/events` | Add an event |
+`honeypot-network/` contains the Go/React implementation and preserves the source repository's AGPL-3.0 license and notices. The root `server.py`, `honeypots.py`, `static/`, and root Docker files are an older lightweight Python demo, documented separately in the nested project history; they are not the Docker baseline described above. See the licenses in the root and nested directories before redistributing a combined version. Do not remove upstream attribution.
 
-## Safety and data
-
-- Keep HIVE-X on an isolated host-only or private lab network. Do not expose its ports to the internet or networks you do not control.
-- The listeners bind to all interfaces, and the dashboard/API has no authentication. Restrict access with your host firewall and do not forward these ports from a router.
-- Captured event details and source addresses are stored locally in `hivex.db`. Treat this database as potentially sensitive; back it up or remove it according to your lab's retention requirements.
-- Use only synthetic credentials and test traffic. The decoys are not designed to safely receive real secrets or handle hostile production traffic.
-
-## Project layout
-
-- `server.py` — dashboard HTTP server, API, and SQLite event store
-- `honeypots.py` — protocol decoy listeners
-- `static/` — dashboard frontend
-- `start_hive.ps1` — Windows launcher
-- `setup_wsl.ps1` — optional WSL setup helper
-- `attacks.sh` — controlled lab interaction simulator for WSL
-- `docker-compose.yml` and `Dockerfile` — container configuration
+All services are simulations for an isolated, owned lab. Do not publish the decoys or the unauthenticated dashboard/API to an untrusted network.

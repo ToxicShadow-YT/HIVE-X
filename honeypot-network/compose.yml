@@ -46,15 +46,16 @@ services:
       HIVE_SENSOR_ID: ${HIVE_SENSOR_ID:-hive-01}
       HIVE_SENSOR_REGION: ${HIVE_SENSOR_REGION:-local}
       HIVE_LOG_LEVEL: ${HIVE_LOG_LEVEL:-info}
+      HIVE_CORRELATION_WINDOW_MINUTES: ${HIVE_CORRELATION_WINDOW_MINUTES:-10}
       HIVE_GEOIP_DB_PATH: /usr/share/GeoIP/GeoLite2-City.mmdb
       HIVE_CORS_ORIGINS: ${HIVE_CORS_ORIGINS:-http://localhost,http://localhost:3000}
     ports:
-      - "${HIVE_SSH_PORT:-2211}:2222"
-      - "${HIVE_HTTP_PORT:-8055}:8080"
-      - "${HIVE_FTP_PORT:-21272}:2121"
-      - "${HIVE_SMB_PORT:-46353}:4450"
-      - "${HIVE_MYSQL_PORT:-33077}:3307"
-      - "${HIVE_REDIS_PORT:-44801}:6380"
+      - "${HIVE_BIND_ADDRESS:-127.0.0.1}:${HIVE_SSH_PORT:-2211}:2222"
+      - "${HIVE_BIND_ADDRESS:-127.0.0.1}:${HIVE_HTTP_PORT:-8055}:8080"
+      - "${HIVE_BIND_ADDRESS:-127.0.0.1}:${HIVE_FTP_PORT:-21272}:2121"
+      - "${HIVE_BIND_ADDRESS:-127.0.0.1}:${HIVE_SMB_PORT:-46353}:4450"
+      - "${HIVE_BIND_ADDRESS:-127.0.0.1}:${HIVE_MYSQL_PORT:-33077}:3307"
+      - "${HIVE_BIND_ADDRESS:-127.0.0.1}:${HIVE_REDIS_PORT:-44801}:6380"
     volumes:
       - replays:/data/replays
       - hostkeys:/data
@@ -68,7 +69,7 @@ services:
     depends_on:
       - backend
     ports:
-      - "${DASHBOARD_PORT:-7119}:80"
+      - "${HIVE_BIND_ADDRESS:-127.0.0.1}:${DASHBOARD_PORT:-7119}:80"
 
 volumes:
   pgdata:

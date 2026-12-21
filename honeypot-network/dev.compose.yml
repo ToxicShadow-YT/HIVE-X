@@ -9,7 +9,7 @@ services:
       POSTGRES_PASSWORD: hive
       POSTGRES_DB: hive
     ports:
-      - "53743:5432"
+      - "${HIVE_BIND_ADDRESS:-127.0.0.1}:53743:5432"
     volumes:
       - dev-pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -22,7 +22,7 @@ services:
     image: redis:8.0-alpine
     command: redis-server /usr/local/etc/redis/redis.conf
     ports:
-      - "16329:6379"
+      - "${HIVE_BIND_ADDRESS:-127.0.0.1}:16329:6379"
     volumes:
       - ./infra/redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
       - dev-redisdata:/data
@@ -46,16 +46,20 @@ services:
       HIVE_REDIS_URL: redis://redis:6379
       HIVE_SENSOR_ID: hive-dev
       HIVE_LOG_LEVEL: debug
+      HIVE_CORRELATION_WINDOW_MINUTES: ${HIVE_CORRELATION_WINDOW_MINUTES:-10}
       HIVE_GEOIP_DB_PATH: /usr/share/GeoIP/GeoLite2-City.mmdb
       HIVE_CORS_ORIGINS: "http://localhost:5173,http://localhost:3000"
+    networks:
+      - default
+      - honeypot-lab
     ports:
-      - "1262:2222"
-      - "8339:8080"
-      - "2633:2121"
-      - "4459:4450"
-      - "3344:3307"
-      - "6355:6380"
-      - "8184:8000"
+      - "${HIVE_BIND_ADDRESS:-127.0.0.1}:1262:2222"
+      - "${HIVE_BIND_ADDRESS:-127.0.0.1}:8339:8080"
+      - "${HIVE_BIND_ADDRESS:-127.0.0.1}:2633:2121"
+      - "${HIVE_BIND_ADDRESS:-127.0.0.1}:4459:4450"
+      - "${HIVE_BIND_ADDRESS:-127.0.0.1}:3344:3307"
+      - "${HIVE_BIND_ADDRESS:-127.0.0.1}:6355:6380"
+      - "${HIVE_BIND_ADDRESS:-127.0.0.1}:8184:8000"
     volumes:
       - .:/app
       - dev-gomod:/go/pkg/mod
@@ -73,10 +77,32 @@ services:
       VITE_API_TARGET: http://backend:8000
       VITE_WS_TARGET: ws://backend:8000
     ports:
-      - "56722:5173"
+      - "${HIVE_BIND_ADDRESS:-127.0.0.1}:56722:5173"
     volumes:
       - ./frontend:/app
       - /app/node_modules
+
+  kali-test:
+    profiles: [testing]
+    build:
+      context: .
+      dockerfile: infra/docker/kali-test.dockerfile
+    depends_on:
+      backend:
+        condition: service_started
+    networks:
+      - honeypot-lab
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:size=128m,noexec,nosuid
+    mem_limit: 2g
+    cpus: 1.5
+    pids_limit: 256
+    command: ["sleep", "infinity"]
 
 volumes:
   dev-pgdata:
@@ -85,3 +111,7 @@ volumes:
   dev-gocache:
   dev-replays:
   dev-hostkeys:
+
+networks:
+  honeypot-lab:
+    internal: true

@@ -21,21 +21,25 @@ import (
 	"time"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/CarterPerez-dev/hive/internal/risk"
 )
 
 type Config struct {
-	Sensor   SensorConfig   `yaml:"sensor"`
-	SSH      SSHConfig      `yaml:"ssh"`
-	HTTP     HTTPConfig     `yaml:"http"`
-	FTP      FTPConfig      `yaml:"ftp"`
-	SMB      SMBConfig      `yaml:"smb"`
-	MySQL    MySQLConfig    `yaml:"mysql"`
-	Redis    RedisConfig    `yaml:"redis"`
-	Database DatabaseConfig `yaml:"database"`
-	Stream   StreamConfig   `yaml:"stream"`
-	API      APIConfig      `yaml:"api"`
-	GeoIP    GeoIPConfig    `yaml:"geoip"`
-	Log      LogConfig      `yaml:"log"`
+	Sensor                   SensorConfig   `yaml:"sensor"`
+	SSH                      SSHConfig      `yaml:"ssh"`
+	HTTP                     HTTPConfig     `yaml:"http"`
+	FTP                      FTPConfig      `yaml:"ftp"`
+	SMB                      SMBConfig      `yaml:"smb"`
+	MySQL                    MySQLConfig    `yaml:"mysql"`
+	Redis                    RedisConfig    `yaml:"redis"`
+	Database                 DatabaseConfig `yaml:"database"`
+	Stream                   StreamConfig   `yaml:"stream"`
+	API                      APIConfig      `yaml:"api"`
+	GeoIP                    GeoIPConfig    `yaml:"geoip"`
+	Log                      LogConfig      `yaml:"log"`
+	Risk                     risk.Rules     `yaml:"risk"`
+	CorrelationWindowMinutes int            `yaml:"correlation_window_minutes"`
 }
 
 type SensorConfig struct {
@@ -191,6 +195,8 @@ func Default() *Config {
 			JSONFormat: true,
 			ReplayDir:  DefaultReplayDir,
 		},
+		Risk:                     risk.DefaultRules(),
+		CorrelationWindowMinutes: 10,
 	}
 }
 
@@ -211,6 +217,9 @@ func Load(path string) (*Config, error) {
 	}
 
 	applyEnvOverrides(cfg)
+	if cfg.CorrelationWindowMinutes < 1 || cfg.CorrelationWindowMinutes > 1440 {
+		return nil, fmt.Errorf("correlation_window_minutes must be between 1 and 1440")
+	}
 
 	return cfg, nil
 }
@@ -258,6 +267,11 @@ func applyEnvOverrides(cfg *Config) {
 	applyBoolOverride("HIVE_SMB_ENABLED", &cfg.SMB.Enabled)
 	applyBoolOverride("HIVE_MYSQL_ENABLED", &cfg.MySQL.Enabled)
 	applyBoolOverride("HIVE_REDIS_ENABLED", &cfg.Redis.Enabled)
+	if v := os.Getenv("HIVE_CORRELATION_WINDOW_MINUTES"); v != "" {
+		if minutes, err := strconv.Atoi(v); err == nil && minutes > 0 && minutes <= 1440 {
+			cfg.CorrelationWindowMinutes = minutes
+		}
+	}
 }
 
 func applyPortOverride(envKey string, target *int) {

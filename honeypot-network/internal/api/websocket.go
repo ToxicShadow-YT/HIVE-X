@@ -63,7 +63,7 @@ func (s *Server) handleWebSocket(
 				return
 			}
 
-			data, marshalErr := json.Marshal(ev)
+			data, marshalErr := json.Marshal(redactEvent(ev))
 			if marshalErr != nil {
 				s.logger.Error().Err(marshalErr).
 					Msg("marshaling websocket event")

@@ -16,13 +16,14 @@ package event
 import (
 	"context"
 	"encoding/json"
-	"net"
 	"time"
 
 	"github.com/rs/zerolog"
 	"golang.org/x/sync/errgroup"
 
 	"github.com/CarterPerez-dev/hive/internal/config"
+	"github.com/CarterPerez-dev/hive/internal/intel"
+	"github.com/CarterPerez-dev/hive/internal/risk"
 	"github.com/CarterPerez-dev/hive/pkg/types"
 )
 
@@ -40,6 +41,8 @@ type DataStore interface {
 	InsertDetection(ctx context.Context, d *types.MITREDetection) error
 	UpsertAttacker(ctx context.Context, a *types.Attacker) error
 	UpsertIOC(ctx context.Context, ioc *types.IOC) error
+	InsertRiskRecord(ctx context.Context, record *types.RiskRecord) error
+	RecordCorrelation(ctx context.Context, ev *types.Event, window time.Duration) (*types.CorrelationGroup, error)
 }
 
 type EventStreamer interface {
@@ -47,14 +50,17 @@ type EventStreamer interface {
 }
 
 type Processor struct {
-	workers  int
-	bus      *Bus
-	store    DataStore
-	streamer EventStreamer
-	geo      GeoResolver
-	detector TechniqueDetector
-	logger   zerolog.Logger
-	eventCh  <-chan *types.Event
+	workers           int
+	bus               *Bus
+	store             DataStore
+	streamer          EventStreamer
+	geo               GeoResolver
+	detector          TechniqueDetector
+	risk              *risk.Engine
+	correlationWindow time.Duration
+	iocExtractor      *intel.Extractor
+	logger            zerolog.Logger
+	eventCh           <-chan *types.Event
 }
 
 func NewProcessor(
@@ -64,6 +70,8 @@ func NewProcessor(
 	streamer EventStreamer,
 	geo GeoResolver,
 	detector TechniqueDetector,
+	riskEngine *risk.Engine,
+	correlationWindow time.Duration,
 	logger zerolog.Logger,
 ) *Processor {
 	ch := bus.Subscribe(
@@ -72,14 +80,17 @@ func NewProcessor(
 	)
 
 	return &Processor{
-		workers:  workers,
-		bus:      bus,
-		store:    store,
-		streamer: streamer,
-		geo:      geo,
-		detector: detector,
-		logger:   logger,
-		eventCh:  ch,
+		workers:           workers,
+		bus:               bus,
+		store:             store,
+		streamer:          streamer,
+		geo:               geo,
+		detector:          detector,
+		risk:              riskEngine,
+		correlationWindow: correlationWindow,
+		iocExtractor:      intel.NewExtractor(),
+		logger:            logger,
+		eventCh:           ch,
 	}
 }
 
@@ -114,10 +125,27 @@ func (p *Processor) process(
 	ctx context.Context, ev *types.Event,
 ) {
 	ev.ReceivedAt = time.Now().UTC()
+	if p.risk != nil {
+		p.risk.Evaluate(ev)
+	}
 
 	p.enrichGeo(ev)
 	detections := p.detectTechniques(ev)
-	p.persist(ctx, ev, detections)
+	persisted := p.persist(ctx, ev, detections)
+	if persisted && p.store != nil && ev.SourceIP != "" {
+		record := &types.RiskRecord{
+			EventID: ev.ID, SessionID: ev.SessionID,
+			SourceIP: ev.SourceIP, EventTimestamp: ev.Timestamp,
+			Score: ev.RiskScore, Severity: ev.Severity,
+			Reasons: ev.RiskReasons,
+		}
+		if err := p.store.InsertRiskRecord(ctx, record); err != nil {
+			p.logger.Error().Err(err).Str("event_id", ev.ID).Msg("failed to persist risk history")
+		}
+		if _, err := p.store.RecordCorrelation(ctx, ev, p.correlationWindow); err != nil {
+			p.logger.Error().Err(err).Str("event_id", ev.ID).Msg("failed to record correlation activity")
+		}
+	}
 	p.stream(ctx, ev)
 }
 
@@ -156,9 +184,9 @@ func (p *Processor) persist(
 	ctx context.Context,
 	ev *types.Event,
 	detections []*types.MITREDetection,
-) {
+) bool {
 	if p.store == nil {
-		return
+		return false
 	}
 
 	if err := p.store.InsertEvent(ctx, ev); err != nil {
@@ -166,6 +194,7 @@ func (p *Processor) persist(
 			Err(err).
 			Str("event_id", ev.ID).
 			Msg("failed to persist event")
+		return false
 	}
 
 	for _, d := range detections {
@@ -197,14 +226,17 @@ func (p *Processor) persist(
 			Msg("failed to upsert attacker")
 	}
 
-	if ioc := ipIOC(ev); ioc != nil {
-		if err := p.store.UpsertIOC(ctx, ioc); err != nil {
-			p.logger.Error().
-				Err(err).
-				Str("ip", ev.SourceIP).
-				Msg("failed to upsert ip ioc")
+	if p.iocExtractor != nil {
+		for _, ioc := range p.iocExtractor.Extract(ev) {
+			if err := p.store.UpsertIOC(ctx, ioc); err != nil {
+				p.logger.Error().
+					Err(err).
+					Str("value", ioc.Value).
+					Msg("failed to upsert extracted ioc")
+			}
 		}
 	}
+	return true
 }
 
 func (p *Processor) stream(
@@ -249,6 +281,7 @@ func buildAttacker(ev *types.Event) *types.Attacker {
 		FirstSeen:   ev.Timestamp,
 		LastSeen:    ev.Timestamp,
 		TotalEvents: 1,
+		ThreatScore: ev.RiskScore,
 	}
 	if ev.EventType == types.EventConnect {
 		a.TotalSessions = 1
@@ -257,35 +290,4 @@ func buildAttacker(ev *types.Event) *types.Attacker {
 		a.Geo = *ev.Geo
 	}
 	return a
-}
-
-func ipIOC(ev *types.Event) *types.IOC {
-	ip := ev.SourceIP
-	if ip == "" {
-		return nil
-	}
-
-	parsed := net.ParseIP(ip)
-	if parsed == nil {
-		return nil
-	}
-
-	if parsed.IsLoopback() || parsed.IsPrivate() {
-		return nil
-	}
-
-	iocType := types.IOCIPv4
-	if parsed.To4() == nil {
-		iocType = types.IOCIPv6
-	}
-
-	return &types.IOC{
-		Type:       iocType,
-		Value:      ip,
-		FirstSeen:  ev.Timestamp,
-		LastSeen:   ev.Timestamp,
-		SightCount: 1,
-		Confidence: 50,
-		Source:     ev.ServiceType.String() + "-honeypot",
-	}
 }

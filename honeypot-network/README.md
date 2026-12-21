@@ -28,6 +28,11 @@
 - Exports threat intelligence as STIX 2.1 bundles and firewall blocklists (iptables, nginx deny, plain text, CSV)
 - Records SSH sessions in asciicast v2 format, replayable in the browser via xterm.js
 - Streams events in real time via WebSocket to a React dashboard with attack maps, MITRE heatmaps, and session replay
+- Adds explainable per-event risk scores (0–100) with Low, Medium, High, and Critical severity and persisted score reasons
+- Groups events from the same observed source IP inside a configurable UTC time window and presents an evidence-backed event timeline
+- Runs an optional Kali Linux Docker test client on an internal network shared with the backend only
+
+The risk engine is deterministic rule-based scoring, not machine learning. Correlation shows a shared source IP and time window; it does not prove that activity belongs to one person or operator.
 
 ## Quick Start
 
@@ -124,6 +129,9 @@ Use any password. Run commands like `ls`, `cat /etc/passwd`, `wget http://exampl
 | `GET /api/sessions/{id}` | Session detail with commands and techniques |
 | `GET /api/sessions/{id}/replay` | Asciicast v2 recording for session replay |
 | `GET /api/attackers` | Attacker list with geo and tool info |
+| `GET /api/attackers/{id}/risk-history` | Event scores, severity, and rule reasons for a source |
+| `GET /api/correlations` | Same-source activity groups across decoy services |
+| `GET /api/correlations/{id}` | Correlation evidence and ordered event timeline |
 | `GET /api/mitre/techniques` | Full technique catalog |
 | `GET /api/mitre/heatmap` | Technique detection counts for heatmap |
 | `GET /api/iocs` | Paginated IOC list |
@@ -163,6 +171,8 @@ hive keygen                      # Generate SSH host key
 ## Configuration
 
 All settings can be set via YAML config file or environment variables:
+
+Copy `config.example.yaml` to `config.yaml` to customize risk weights and the `correlation_window_minutes` setting. The correlation window is limited to 1–1440 minutes.
 
 | Variable | Default | Description |
 |----------|---------|-------------|

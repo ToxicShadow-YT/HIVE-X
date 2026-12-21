@@ -11,6 +11,7 @@ const NAV_ITEMS = [
   { to: '/events', label: 'Events' },
   { to: '/sessions', label: 'Sessions' },
   { to: '/attackers', label: 'Attackers' },
+  { to: '/correlations', label: 'Correlations' },
   { to: '/mitre', label: 'MITRE' },
   { to: '/intel', label: 'Intel' },
 ] as const

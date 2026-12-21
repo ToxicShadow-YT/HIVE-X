@@ -42,6 +42,7 @@ export function EventsPage() {
               <th>Type</th>
               <th>Source IP</th>
               <th>Port</th>
+              <th>Risk</th>
               <th>Session</th>
             </tr>
           </thead>
@@ -55,6 +56,12 @@ export function EventsPage() {
                 <td>{ev.event_type}</td>
                 <td>{ev.source_ip}</td>
                 <td>{ev.dest_port}</td>
+                <td
+                  className={styles[ev.severity]}
+                  title={ev.risk_reasons?.join('; ')}
+                >
+                  {ev.risk_score} · {ev.severity.toUpperCase()}
+                </td>
                 <td className={styles.dim}>{ev.session_id.slice(0, 8)}</td>
               </tr>
             ))}
