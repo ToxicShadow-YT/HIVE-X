@@ -5,14 +5,13 @@
 - Windows 11 and Docker Desktop using Linux containers.
 - PowerShell and Git.
 - Docker Desktop must be running before Compose commands.
-- Optional local tools for source development: Go 1.25 and Node.js/pnpm compatible with the nested lockfile.
+- Optional local tools for source development: Go 1.25 and Node.js/pnpm compatible with the frontend lockfile.
 
 ## Start the Go platform
 
 From the repository root:
 
 ```powershell
-Set-Location .\honeypot-network
 Copy-Item .env.example .env
 docker compose -f dev.compose.yml up -d postgres redis
 docker compose -f dev.compose.yml run --rm backend go run ./cmd/hive migrate up
@@ -33,7 +32,7 @@ Named PostgreSQL, Redis, replay, and host key volumes remain in place. Do not us
 
 ## Configure risk and correlation
 
-The default risk rules are applied by `internal/risk.DefaultRules()`. To override the scoring weights, copy `config.example.yaml` to `config.yaml` in `honeypot-network/` and change the numbers as needed:
+The default risk rules are applied by `internal/risk.DefaultRules()`. To override the scoring weights, copy `config.example.yaml` to `config.yaml` in the repository root and change the numbers as needed:
 
 ```yaml
 risk:

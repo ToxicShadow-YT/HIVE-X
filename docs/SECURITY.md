@@ -22,4 +22,4 @@ The platform may store source IP addresses, usernames, passwords, commands, HTTP
 
 ## Source and licensing
 
-Preserve `honeypot-network/LICENSE` and original copyright headers. The root directory has a separate MIT license for its older Python demo. Review the relationship and redistribution duties for the AGPL-3.0 source before publishing combined modifications.
+The Go/React application is distributed under AGPL-3.0; preserve the root `LICENSE` and original copyright headers. `LICENSE-MIT` retains the separate MIT notice from the retired Python demo. Review the applicable license terms before redistributing modifications.

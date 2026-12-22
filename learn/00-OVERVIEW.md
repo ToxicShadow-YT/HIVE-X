@@ -54,24 +54,24 @@ This project teaches you how honeypots work at the protocol level. By implementi
 ## Quick Start
 
 ```bash
-cd PROJECTS/advanced/honeypot-network
-
 # Check dependencies and build
 ./install.sh
 
 # Start everything with Docker
-just dev-up
+docker compose -f dev.compose.yml up -d postgres redis
+docker compose -f dev.compose.yml run --rm backend go run ./cmd/hive migrate up
+docker compose -f dev.compose.yml up -d --build backend frontend
 
 # Or run just the backend locally (requires PostgreSQL and Redis)
 just dev-serve
 ```
 
-Expected output: Six honeypot services start listening, the API serves on port 8000, and the dashboard loads at http://localhost:5173. Connect to `ssh root@localhost -p 2222` with any password to see your first captured session.
+The dashboard loads at `http://localhost:56722` and the API at `http://localhost:8184`. Connect to `ssh root@localhost -p 1262` with synthetic credentials to see a captured session.
 
 ## Project Structure
 
 ```
-honeypot-network/
+.
 ├── cmd/hive/              # CLI entry point
 ├── pkg/types/             # Shared domain types (Event, Session, IOC)
 ├── internal/

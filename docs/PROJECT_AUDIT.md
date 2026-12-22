@@ -1,5 +1,7 @@
 # HIVE-X Project Audit
 
+> **Historical snapshot:** this audit describes the repository before the root-level consolidation. The Go/React application is now the single project at the repository root; the duplicate Python/SQLite implementation has been retired. See [the installation guide](INSTALLATION.md) for the current layout and run instructions.
+
 **Audit scope:** checked the repository at the start of `feature/hive-x-platform`, including the Windows-facing Python application, the embedded Go honeypot project, container definitions, SQL migrations, frontend, tests, and user documentation. This is a source review; it does not certify that the containers or runtime services start successfully. Runtime verification belongs to the baseline phase.
 
 ## Executive summary
@@ -259,3 +261,7 @@ After this initial snapshot, work on `feature/hive-x-platform` selected `honeypo
 - REST and WebSocket event payload redaction for structured password/pass/secret/token/authorization fields.
 
 Go tests, `go vet`, targeted frontend type/lint/SCSS checks, frontend build, and YAML parsing have passed. Docker-based startup, migrations, protocol integration, and Kali smoke execution remain unverified because Docker Desktop is not available in the environment.
+
+## Repository consolidation
+
+The Go/React platform was promoted to the repository root so Go, frontend, migrations, Docker, tests, and learning materials share one project and one set of commands. The duplicate Python/SQLite app, its static dashboard, and its separate Docker/launcher scripts were removed. The original AGPL-3.0 license is now the root `LICENSE`; the previous root MIT notice is retained in `LICENSE-MIT`. Runtime validation status above is unchanged: Docker-based startup and integration still need to be tested on a machine with Docker Desktop.

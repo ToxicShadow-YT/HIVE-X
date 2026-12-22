@@ -2,7 +2,7 @@
 
 ## Go tests
 
-From `honeypot-network/` with Go 1.25 installed:
+From the repository root with Go 1.25 installed:
 
 ```powershell
 go test ./...
@@ -11,7 +11,7 @@ go test -race ./internal/risk ./internal/event ./internal/session
 
 ## Frontend checks
 
-From `honeypot-network/frontend/`:
+From `frontend/`:
 
 ```powershell
 pnpm install --frozen-lockfile

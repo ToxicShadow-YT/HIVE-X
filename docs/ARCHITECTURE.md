@@ -2,7 +2,7 @@
 
 ## Runtime layout
 
-The platform implementation lives in `honeypot-network/`. On the single Windows host, Docker Desktop runs the Go backend, PostgreSQL, Redis, and React/nginx dashboard. The optional Kali test client joins only the backend's decoy network.
+The Go backend, React dashboard, Docker configuration, and learning materials are maintained together at the repository root. On the single Windows host, Docker Desktop runs the backend, PostgreSQL, Redis, and dashboard. The optional Kali test client joins only the backend's decoy network.
 
 ```mermaid
 flowchart LR

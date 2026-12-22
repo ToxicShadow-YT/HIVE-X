@@ -24,7 +24,7 @@ HIVE-X builds on a multi-service honeypot network, central event processing, Pos
 
 ## Existing foundation and contribution
 
-The repository includes an AGPL-3.0 Go/React honeypot project with six protocol services, session tracking, event processing, MITRE rules, IOC/STIX helpers, and a dashboard. HIVE-X changes add a risk engine with persistent reasons, same-source time-bucket correlation APIs/views, and Docker Kali integration. The root Python demo is a separate legacy implementation. Do not claim that every planned enhancement is complete.
+HIVE-X is a single AGPL-3.0 Go/React honeypot project with six protocol services, session tracking, event processing, MITRE rules, IOC/STIX helpers, and a dashboard. HIVE-X features include a risk engine with persistent reasons, same-source time-bucket correlation APIs/views, and Docker Kali integration. The duplicate Python demo has been retired. Do not claim that every planned enhancement is complete.
 
 ## Evaluation method
 

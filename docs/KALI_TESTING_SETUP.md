@@ -6,7 +6,7 @@ Kali is a controlled client container on the same Windows/Docker Desktop machine
 
 ## Start the environment
 
-From `honeypot-network/`, after applying database migrations:
+From the repository root, after applying database migrations:
 
 ```powershell
 docker compose -f dev.compose.yml --profile testing up -d --build

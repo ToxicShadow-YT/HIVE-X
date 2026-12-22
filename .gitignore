@@ -1,4 +1,41 @@
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Go build output
+bin/
+tmp/
+
+# Runtime data
+data/
+*.cast
+*.mmdb
 hivex.db
 __pycache__/
 *.pyc
-.env
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/*.tsbuildinfo
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Docker volumes
+postgres-data/
+redis-data/
+
+# Test/debug
+coverage.out
+*.prof
+*.test

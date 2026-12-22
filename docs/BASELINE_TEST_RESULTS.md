@@ -16,9 +16,9 @@
 
 | Check | Result |
 | --- | --- |
-| Existing and new Go packages | `go test ./...` passed from `honeypot-network/` after feature changes |
+| Existing and new Go packages | `go test ./...` passed from the repository root after feature changes |
 | Risk scoring rules | Unit tests cover thresholds, configurable weights, same-source windows, and out-of-order worker completion |
-| Frontend TypeScript and Vite bundle | `pnpm build` passed from `honeypot-network/frontend/` |
+| Frontend TypeScript and Vite bundle | `pnpm build` passed from `frontend/` |
 | Frontend bundle warning | Generated JS is about 1.32 MB uncompressed; Vite reported its >500 kB chunk warning |
 | Compose YAML/runtime | Not validated; Docker CLI/Desktop unavailable |
 | PostgreSQL migrations and persistence | Not run |
@@ -30,6 +30,6 @@ The frontend install policy now allows esbuild's build hook and disables the opt
 
 ## Runtime blocker
 
-The new risk/correlation code and Kali Compose profile need execution against PostgreSQL, Redis, and Docker networking before the baseline can be declared stable. Install and start Docker Desktop, then follow `docs/INSTALLATION.md` and record actual migration, health, event persistence, and Kali smoke-test results. The previous root Python demo was left stopped because its decoy listeners bind to all IPv4 interfaces.
+The risk/correlation code and Kali Compose profile need execution against PostgreSQL, Redis, and Docker networking before the baseline can be declared stable. Install and start Docker Desktop, then follow `docs/INSTALLATION.md` and record actual migration, health, event persistence, and Kali smoke-test results.
 
 No end-to-end capture, latency, accuracy, or false-positive result is claimed by this report.

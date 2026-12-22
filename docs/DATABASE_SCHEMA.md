@@ -1,6 +1,6 @@
 # Database Schema
 
-The Go platform uses PostgreSQL migrations in `honeypot-network/migrations/` and Redis Streams for event streaming. Apply migrations with the CLI before starting the backend.
+The Go platform uses PostgreSQL migrations in `migrations/` and Redis Streams for event streaming. Apply migrations with the CLI before starting the backend.
 
 ## Main entities
 
